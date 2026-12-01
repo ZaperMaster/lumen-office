@@ -158,7 +158,7 @@ function bodySize(lines: Line[]): number {
 type Block =
   | { kind: "h"; level: 1 | 2 | 3; text: string; center: boolean }
   | { kind: "p"; html: string; plain: string; center: boolean; last: Line; joinPrev: boolean }
-  | { kind: "li"; ordered: boolean; html: string; last: Line; soft?: boolean }
+  | { kind: "li"; ordered: boolean; html: string; last: Line; soft?: boolean; plain?: string }
   | { kind: "table"; rows: TableCell[][]; header: boolean }
   | { kind: "img"; src: string; width: number };
 
@@ -451,9 +451,10 @@ export function layoutToHtml(pages: PdfPage[]): string {
       if (last?.kind === "li" && last.soft && close && Math.abs(last.last.x - l.x) < 2 && full(last.last)) {
         // La línea anterior llegó al final: es el mismo elemento, que sigue
         last.html += ` ${segsHtml(l.segs).trim()}`;
+        last.plain = `${last.plain ?? ""} ${text}`.trim();
         last.last = l;
       } else {
-        blocks.push({ kind: "li", ordered: false, html: segsHtml(l.segs).trim(), last: l, soft: true });
+        blocks.push({ kind: "li", ordered: false, html: segsHtml(l.segs).trim(), plain: text, last: l, soft: true });
       }
       prev = l;
       continue;
@@ -509,7 +510,7 @@ export function layoutToHtml(pages: PdfPage[]): string {
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i];
     if (b.kind !== "li" || !b.soft || isSoft(blocks[i - 1]) || isSoft(blocks[i + 1])) continue;
-    const plain = b.html.replace(/<[^>]*>/g, "");
+    const plain = b.plain ?? "";
     const next = blocks[i + 1];
     if (next?.kind === "p" && next.joinPrev) blocks.splice(i, 2, { ...next, html: `${b.html} ${next.html}`, plain: `${plain} ${next.plain}` });
     else blocks[i] = { kind: "p", html: b.html, plain, center: false, last: b.last, joinPrev: false };
